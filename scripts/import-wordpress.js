@@ -93,9 +93,17 @@ function yamlList(name, values) {
   return [ `${name}:`, ...values.map((value) => `  - ${yamlValue(value)}`) ].join("\n");
 }
 
-function makeAsciiFilename(dateValue, postId) {
+function sanitizeFilenameSlug(slug) {
+  return (slug || "post")
+    .replace(/[^A-Za-z0-9._%-]+/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "") || "post";
+}
+
+function makeAsciiFilename(dateValue, rawSlug, postId) {
   const datePart = dateValue ? dateValue.slice(0, 10) : "1970-01-01";
-  return `${datePart}-post-${postId}.md`;
+  const slugPart = sanitizeFilenameSlug(rawSlug || `post-${postId}`);
+  return `${datePart}-${slugPart}.md`;
 }
 
 function buildPermalink(dateValue, slug) {
@@ -126,7 +134,8 @@ function importWordPress(inputPath) {
     const postId = readWpText(item, "post_id") || String(imported.length + 1);
     const date = readWpText(item, "post_date") || readText(item, "pubDate");
     const updated = readWpText(item, "post_modified") || date;
-    const slug = decodeSlug(readWpText(item, "post_name"), `post-${postId}`);
+    const rawSlug = readWpText(item, "post_name");
+    const slug = decodeSlug(rawSlug, `post-${postId}`);
     const author = readText(item, "dc:creator");
     const categories = readTerms(item, "category");
     const tags = readTerms(item, "post_tag");
@@ -147,7 +156,7 @@ function importWordPress(inputPath) {
       ""
     ].join("\n");
 
-    const filename = makeAsciiFilename(date, postId);
+    const filename = makeAsciiFilename(date, rawSlug, postId);
     const filePath = path.join(outputDir, filename);
     fs.writeFileSync(filePath, `${frontMatter}\n${content}`, "utf8");
 
